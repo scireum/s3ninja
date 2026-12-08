@@ -1,4 +1,4 @@
-FROM scireum/sirius-runtime-jre26:83
+FROM scireum/sirius-runtime-jre27:85.1
 
 RUN mkdir /home/sirius/data && \
     mkdir /home/sirius/multipart && \

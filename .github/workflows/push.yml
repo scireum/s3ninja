@@ -9,7 +9,7 @@ jobs:
   compile:
     runs-on: self-hosted
     container:
-      image: scireum/sirius-build-jdk26
+      image: scireum/sirius-build-jdk27
       volumes:
         - /root/.m2:/root/.m2
     steps:

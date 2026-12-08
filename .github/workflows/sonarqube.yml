@@ -11,7 +11,7 @@ jobs:
     # Free the runner should the tests hang
     timeout-minutes: 30
     container:
-      image: scireum/sirius-build-jdk26
+      image: scireum/sirius-build-jdk27
       volumes:
         - /root/.m2:/root/.m2
     steps:

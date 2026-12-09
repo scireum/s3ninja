@@ -10,8 +10,8 @@ package ninja;
 
 import com.google.common.io.BaseEncoding;
 import com.google.common.io.ByteStreams;
-import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpResponseStatus;
+import ninja.cors.CorsHandler;
 import ninja.errors.S3ErrorCode;
 import sirius.kernel.commons.Hasher;
 import sirius.kernel.commons.Strings;
@@ -114,6 +114,9 @@ public class MultipartUploadHandler {
 
     @Part
     private ObjectHandler objectHandler;
+
+    @Part
+    private CorsHandler corsHandler;
 
     /**
      * Handles POST /bucket/id?uploads
@@ -330,10 +333,10 @@ public class MultipartUploadHandler {
             publishPart(bucket, id, uploadId, stagedPart);
 
             String etag = BaseEncoding.base16().lowerCase().encode(md5);
-            webContext.respondWith()
-                      .setHeader(S3Dispatcher.HTTP_HEADER_NAME_ETAG, ObjectHandler.quoteEtag(etag))
-                      .addHeader(HttpHeaderNames.ACCESS_CONTROL_EXPOSE_HEADERS, S3Dispatcher.HTTP_HEADER_NAME_ETAG)
-                      .status(HttpResponseStatus.OK);
+            Response response = webContext.respondWith()
+                                          .setHeader(S3Dispatcher.HTTP_HEADER_NAME_ETAG, ObjectHandler.quoteEtag(etag));
+            corsHandler.applyExposeHeaders(webContext, bucket.getName(), response);
+            response.status(HttpResponseStatus.OK);
             responder.signalObjectSuccess(webContext);
         } catch (IOException | HandledException exception) {
             // Hashing reports a file which is gone as HandledException, which is what remains of a part once its

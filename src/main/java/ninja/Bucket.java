@@ -61,6 +61,8 @@ public class Bucket {
 
     private final File publicMarker;
 
+    private final File corsMarker;
+
     private static final Cache<String, Boolean> publicAccessCache =
             CacheManager.createLocalCache("public-bucket-access");
 
@@ -74,6 +76,9 @@ public class Bucket {
 
         // set the public marker file
         this.publicMarker = new File(folder, "$public");
+
+        // set the CORS configuration marker file
+        this.corsMarker = new File(folder, "$cors.xml");
 
         // as last step, check the version, and migrate the bucket if necessary
         this.versionMarker = new File(folder, "$version");
@@ -116,6 +121,15 @@ public class Bucket {
 
     protected File getPublicMarker() {
         return publicMarker;
+    }
+
+    /**
+     * Returns the file which stores the CORS configuration of the bucket, if any.
+     *
+     * @return the file which stores the CORS configuration
+     */
+    public File getCorsFile() {
+        return corsMarker;
     }
 
     /**
@@ -353,6 +367,11 @@ public class Bucket {
 
         // ignore marker files
         if (file.equals(publicMarker) || file.equals(versionMarker)) {
+            return false;
+        }
+
+        // ignore the CORS configuration and any temporary file used to update it
+        if (file.getName().startsWith("$cors")) {
             return false;
         }
 

@@ -24,6 +24,11 @@ public enum S3ErrorCode {
     AccessDenied(HttpResponseStatus.FORBIDDEN),
 
     /**
+     * A cross-origin request is not allowed by the CORS configuration of the bucket.
+     */
+    AccessForbidden(HttpResponseStatus.FORBIDDEN),
+
+    /**
      * The <tt>Authorization</tt> header of the request is of no form which is understood.
      */
     AuthorizationHeaderMalformed(HttpResponseStatus.BAD_REQUEST),

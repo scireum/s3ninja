@@ -644,7 +644,11 @@ class RequestValidationTest {
                     cors.corsRules(CORSRule.builder().allowedMethods("GET").allowedOrigins("*").build())
                 }
             }
+            val corsRules = client.getBucketCors { it.bucket(BUCKET) }.corsRules()
+            assertEquals(listOf("*"), corsRules.single().allowedOrigins())
+            assertEquals(listOf("GET"), corsRules.single().allowedMethods())
             client.deleteBucketCors { it.bucket(BUCKET) }
+            assertS3Error("NoSuchCORSConfiguration") { client.getBucketCors { it.bucket(BUCKET) } }
             assertEquals(Payer.BUCKET_OWNER, client.getBucketRequestPayment { it.bucket(BUCKET) }.payer())
 
             cleanupBuckets(client, BUCKET)

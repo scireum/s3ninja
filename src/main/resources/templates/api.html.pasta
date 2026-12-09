@@ -35,7 +35,18 @@
                         <li>DELETE /bucket</li>
                         <li>HEAD /bucket</li>
                         <li>HEAD /bucket/object</li>
+                        <li>OPTIONS /bucket/object</li>
                     </ul>
+                </div>
+            </div>
+            <div class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <legend>CORS</legend>
+                    <p class="mb-0">
+                        CORS configurations are stored per bucket via <code>PUT /bucket?cors</code> and evaluated for
+                        browser requests. Preflight <code>OPTIONS</code> requests and actual requests carrying an
+                        <code>Origin</code> header receive the matching <code>Access-Control-*</code> headers.
+                    </p>
                 </div>
             </div>
             <div class="card shadow-sm mb-4">

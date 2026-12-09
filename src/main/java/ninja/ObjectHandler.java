@@ -14,6 +14,7 @@ import com.google.common.io.ByteStreams;
 import com.google.common.io.Files;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpResponseStatus;
+import ninja.cors.CorsHandler;
 import ninja.errors.S3ErrorCode;
 import sirius.kernel.commons.Hasher;
 import sirius.kernel.commons.Outcall;
@@ -99,6 +100,9 @@ public class ObjectHandler {
     @Part
     private ObjectLocks objectLocks;
 
+    @Part
+    private CorsHandler corsHandler;
+
     /**
      * Handles DELETE /bucket/id
      *
@@ -131,8 +135,9 @@ public class ObjectHandler {
         Optional<String> etag = storeObject(webContext, bucket, id, inputStream);
         if (etag.isPresent()) {
             Response response = webContext.respondWith();
-            response.addHeader(S3Dispatcher.HTTP_HEADER_NAME_ETAG, quoteEtag(etag.get())).status(HttpResponseStatus.OK);
-            response.addHeader(HttpHeaderNames.ACCESS_CONTROL_EXPOSE_HEADERS, S3Dispatcher.HTTP_HEADER_NAME_ETAG);
+            response.addHeader(S3Dispatcher.HTTP_HEADER_NAME_ETAG, quoteEtag(etag.get()));
+            corsHandler.applyExposeHeaders(webContext, bucket.getName(), response);
+            response.status(HttpResponseStatus.OK);
             responder.signalObjectSuccess(webContext);
         }
     }
@@ -571,7 +576,7 @@ public class ObjectHandler {
             object.setProperties(properties);
         }
         response.setHeader(S3Dispatcher.HTTP_HEADER_NAME_ETAG, quoteEtag(etag.toLowerCase()));
-        response.addHeader(HttpHeaderNames.ACCESS_CONTROL_EXPOSE_HEADERS, S3Dispatcher.HTTP_HEADER_NAME_ETAG);
+        corsHandler.applyExposeHeaders(webContext, bucket.getName(), response);
 
         // Set explicitly, as sending the file skips this header once the object brings its own caching headers.
         response.setHeader(HttpHeaderNames.LAST_MODIFIED,

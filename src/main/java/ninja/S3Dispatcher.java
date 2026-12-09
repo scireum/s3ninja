@@ -12,6 +12,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.io.ByteStreams;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpMethod;
+import ninja.cors.CorsHandler;
 import ninja.errors.S3ErrorCode;
 import ninja.errors.S3ErrorSynthesizer;
 import ninja.queries.S3QueryProcessor;
@@ -123,6 +124,9 @@ public class S3Dispatcher implements WebDispatcher {
     @Part
     private MultipartUploadHandler multipartUploadHandler;
 
+    @Part
+    private CorsHandler corsHandler;
+
     /**
      * ISO 8601 date/time formatter.
      */
@@ -168,8 +172,12 @@ public class S3Dispatcher implements WebDispatcher {
     public Callback<WebContext> preparePreDispatch(WebContext webContext) {
         S3Request request = parseRequest(webContext);
 
-        // Invalid bucket names are answered by dispatch(...), as are queries once their body has arrived.
-        if (isUiOrApiRequest(request) || hasInvalidBucketName(request) || isQueryAnsweredAfterBody(request)) {
+        // Invalid bucket names are answered by dispatch(...), as are queries once their body has arrived. Preflight
+        // requests are answered there as well, as they must not be routed to an object handler.
+        if (isUiOrApiRequest(request)
+            || hasInvalidBucketName(request)
+            || isQueryAnsweredAfterBody(request)
+            || HttpMethod.OPTIONS.equals(webContext.getRequest().method())) {
             return null;
         }
 
@@ -190,6 +198,7 @@ public class S3Dispatcher implements WebDispatcher {
         webContext.setContentHandler(handler);
         return req -> {
             try {
+                corsHandler.resolveOrigin(req, request.bucket);
                 writeObject(req, request.bucket, request.key, handler);
             } catch (Exception exception) {
                 answerUnexpectedError(req, exception);
@@ -226,6 +235,11 @@ public class S3Dispatcher implements WebDispatcher {
         }
 
         try {
+            if (HttpMethod.OPTIONS.equals(webContext.getRequest().method()) && isCorsPreflight(webContext)) {
+                return dispatchPreflight(webContext, request);
+            }
+
+            corsHandler.resolveOrigin(webContext, request.bucket);
             return dispatchRequest(webContext, request);
         } catch (Exception exception) {
             answerUnexpectedError(webContext, exception);
@@ -233,8 +247,32 @@ public class S3Dispatcher implements WebDispatcher {
         }
     }
 
+    private DispatchDecision dispatchPreflight(WebContext webContext, S3Request request) {
+        if (Strings.isEmpty(request.bucket)) {
+            errorSynthesizer.synthesiseError(webContext,
+                                             null,
+                                             null,
+                                             S3ErrorCode.InvalidRequest,
+                                             "CORS preflight requests have to address a bucket.");
+            return DispatchDecision.DONE;
+        }
+
+        corsHandler.handlePreflight(webContext, request.bucket, request.key);
+        return DispatchDecision.DONE;
+    }
+
     private boolean hasInvalidBucketName(S3Request request) {
         return Strings.isFilled(request.bucket) && !Bucket.isValidName(request.bucket);
+    }
+
+    /**
+     * Determines if the request intends to be a CORS preflight request.
+     * <p>
+     * A plain <tt>OPTIONS</tt> request without any CORS headers keeps answering <tt>MethodNotAllowed</tt> as before.
+     */
+    private boolean isCorsPreflight(WebContext webContext) {
+        return Strings.isFilled(webContext.getHeader("Origin"))
+               || Strings.isFilled(webContext.getHeader("Access-Control-Request-Method"));
     }
 
     /**
@@ -245,6 +283,17 @@ public class S3Dispatcher implements WebDispatcher {
     private boolean isUiOrApiRequest(S3Request request) {
         return request.uri.equals(UI_PATH) || request.uri.startsWith(UI_PATH_PREFIX) || request.uri.startsWith(
                 API_PATH_PREFIX);
+    }
+
+    /**
+     * Determines if the given request addresses the web UI or its API instead of the S3 API.
+     *
+     * @param webContext the HTTP request to check
+     * @return <tt>true</tt> if the request is served by the UI or its API, <tt>false</tt> otherwise
+     */
+    public static boolean isUiOrApiRequest(WebContext webContext) {
+        String uri = parseRequest(webContext).uri;
+        return UI_PATH.equals(uri) || uri.startsWith(UI_PATH_PREFIX) || uri.startsWith(API_PATH_PREFIX);
     }
 
     /**
@@ -367,6 +416,16 @@ public class S3Dispatcher implements WebDispatcher {
         }
 
         return uri;
+    }
+
+    /**
+     * Determines the bucket a request addresses, without interpreting the rest of the request.
+     *
+     * @param webContext the request to inspect
+     * @return the name of the addressed bucket, which may be empty if the request addresses the service itself
+     */
+    public static String determineBucketName(WebContext webContext) {
+        return parseRequest(webContext).bucket;
     }
 
     /**

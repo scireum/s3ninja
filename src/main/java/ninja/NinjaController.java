@@ -12,6 +12,7 @@ import com.google.common.collect.Maps;
 import com.google.common.io.ByteStreams;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpResponseStatus;
+import ninja.cors.CorsHandler;
 import sirius.kernel.commons.Hasher;
 import sirius.kernel.commons.PriorityCollector;
 import sirius.kernel.commons.Strings;
@@ -71,6 +72,9 @@ public class NinjaController extends BasicController {
 
     @Part
     private PresignedPostService presignedPostService;
+
+    @Part
+    private CorsHandler corsHandler;
 
     /**
      * Handles requests to <tt>/ui/presigned-post</tt>.
@@ -307,7 +311,8 @@ public class NinjaController extends BasicController {
         page.withLimitedItemsSupplier(limit -> bucket.getObjects(page.getQuery(), limit));
         page.withTotalItems(bucket.countObjects(page.getQuery()));
 
-        webContext.respondWith().template("/templates/bucket.html.pasta", bucket, page);
+        webContext.respondWith()
+                  .template("/templates/bucket.html.pasta", bucket, page, corsHandler.getRules(bucket));
     }
 
     /**

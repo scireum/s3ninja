@@ -41,9 +41,17 @@ S3 ninja aims to refuse what S3 refuses, so that mistakes of a client surface du
   and continuation tokens, and at most 1000 entries per request.
 
 Known limits: object keys can be up to 243 bytes long once URL encoded, as objects are kept as files. Versioning,
-tagging, object lock, encryption and stored ACL, CORS, policy or lifecycle documents are not provided; requests for
-them answer `NotImplemented` or a fixed document. Storing an ACL or a CORS configuration is accepted without effect,
-so that scripts which set up a bucket keep working.
+tagging, object lock, encryption and stored ACL, policy or lifecycle documents are not provided; requests for
+them answer `NotImplemented` or a fixed document. Storing an ACL is accepted without effect, so that scripts which
+set up a bucket keep working.
+
+## CORS
+
+A CORS configuration can be stored per bucket via `PUT /<bucket>?cors`, read via `GET /<bucket>?cors` and removed via
+`DELETE /<bucket>?cors`, as in S3. The configuration is validated, kept on disk and evaluated for browser requests:
+preflight `OPTIONS` requests are answered with the matching rule, and actual requests which carry an `Origin` header
+receive the `Access-Control-*` headers of the first matching rule. As in S3, a preflight request which no rule allows is
+refused with `AccessForbidden`, and CORS is not enforced for requests which do not come from a browser.
 
 ## Multipart uploads
 

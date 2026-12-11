@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.scireum</groupId>
         <artifactId>sirius-parent</artifactId>
-        <version>17.2.1</version>
+        <version>18.0.0</version>
     </parent>
 
     <artifactId>s3ninja</artifactId>
@@ -21,7 +21,7 @@
         <build.tag>DEVELOPMENT-SNAPSHOT</build.tag>
 
         <sirius.kernel>57.0.0</sirius.kernel>
-        <sirius.web>115.0.0</sirius.web>
+        <sirius.web>116.0.0</sirius.web>
 
         <!-- Force build to complete with warnings, e.g.: while using deprecated code -->
         <maven.compiler.warnings></maven.compiler.warnings>

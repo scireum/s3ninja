@@ -280,7 +280,7 @@ public class S3Dispatcher implements WebDispatcher {
      * <p>
      * The UI is served at <tt>/ui</tt> and below it, its API below <tt>/.api/</tt>.
      */
-    private boolean isUiOrApiRequest(S3Request request) {
+    private static boolean isUiOrApiRequest(S3Request request) {
         return request.uri.equals(UI_PATH) || request.uri.startsWith(UI_PATH_PREFIX) || request.uri.startsWith(
                 API_PATH_PREFIX);
     }
@@ -292,8 +292,7 @@ public class S3Dispatcher implements WebDispatcher {
      * @return <tt>true</tt> if the request is served by the UI or its API, <tt>false</tt> otherwise
      */
     public static boolean isUiOrApiRequest(WebContext webContext) {
-        String uri = parseRequest(webContext).uri;
-        return UI_PATH.equals(uri) || uri.startsWith(UI_PATH_PREFIX) || uri.startsWith(API_PATH_PREFIX);
+        return isUiOrApiRequest(parseRequest(webContext));
     }
 
     /**

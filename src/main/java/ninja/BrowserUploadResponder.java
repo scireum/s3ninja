@@ -10,6 +10,7 @@ package ninja;
 
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpResponseStatus;
+import ninja.cors.CorsHandler;
 import sirius.kernel.commons.Strings;
 import sirius.kernel.commons.Urls;
 import sirius.kernel.di.std.Part;
@@ -42,6 +43,9 @@ public class BrowserUploadResponder {
     @Part
     private S3Responder responder;
 
+    @Part
+    private CorsHandler corsHandler;
+
     /**
      * Answers a browser-based upload which has been stored successfully.
      *
@@ -57,11 +61,12 @@ public class BrowserUploadResponder {
             String parameters =
                     "bucket=" + Urls.encode(bucket.getName()) + "&key=" + Urls.encode(key) + "&etag=" + Urls.encode(
                             quotedEtag);
-            webContext.respondWith()
-                      .setHeader(S3Dispatcher.HTTP_HEADER_NAME_ETAG, quotedEtag)
-                      .setHeader(HttpHeaderNames.ACCESS_CONTROL_EXPOSE_HEADERS, S3Dispatcher.HTTP_HEADER_NAME_ETAG)
-                      .setHeader(HttpHeaderNames.LOCATION, appendParameters(redirect.get(), parameters))
-                      .status(HttpResponseStatus.SEE_OTHER);
+            Response response = webContext.respondWith()
+                                          .setHeader(S3Dispatcher.HTTP_HEADER_NAME_ETAG, quotedEtag)
+                                          .setHeader(HttpHeaderNames.LOCATION,
+                                                     appendParameters(redirect.get(), parameters));
+            corsHandler.applyExposeHeaders(webContext, bucket.getName(), response);
+            response.status(HttpResponseStatus.SEE_OTHER);
             responder.signalObjectSuccess(webContext);
             return;
         }
@@ -69,9 +74,8 @@ public class BrowserUploadResponder {
         String location = webContext.getBaseURL() + "/" + bucket.getName() + "/" + StoredObject.encodeKey(key);
         Response response = webContext.respondWith()
                                       .setHeader(S3Dispatcher.HTTP_HEADER_NAME_ETAG, quotedEtag)
-                                      .setHeader(HttpHeaderNames.ACCESS_CONTROL_EXPOSE_HEADERS,
-                                                 S3Dispatcher.HTTP_HEADER_NAME_ETAG)
                                       .setHeader(HttpHeaderNames.LOCATION, location);
+        corsHandler.applyExposeHeaders(webContext, bucket.getName(), response);
         switch (PostPolicyVerifier.readFormField(webContext, FIELD_SUCCESS_ACTION_STATUS).asString("")) {
             case "200" -> response.status(HttpResponseStatus.OK);
             case "201" -> {

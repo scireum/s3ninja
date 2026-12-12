@@ -2,6 +2,8 @@
        type="ninja.Bucket"/>
 <i:arg name="page"
        type="Page"/>
+<i:arg name="corsRules"
+       type="List"/>
 
 <t:page title="@bucket.getName()">
     <i:block name="breadcrumbs">
@@ -55,6 +57,67 @@
                     <div class="text-muted text-small">
                         Drag files onto the button to upload them.
                     </div>
+                </div>
+            </div>
+            <div class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <legend>CORS</legend>
+                    <i:if test="corsRules.isEmpty()">
+                        <p class="text-muted text-small mb-0">
+                            No CORS configuration is stored for this bucket.
+                        </p>
+                        <i:else>
+                            <i:for type="ninja.cors.CorsRule"
+                                   var="rule"
+                                   items="corsRules">
+                                <div class="mb-3">
+                                    <i:if test="rule.id() != null">
+                                        <div class="fw-bold">@rule.id()</div>
+                                    </i:if>
+                                    <div class="text-muted text-small">Origins</div>
+                                    <div class="mb-1">
+                                        <i:for type="String"
+                                               var="origin"
+                                               items="rule.allowedOrigins()">
+                                            <span class="badge text-bg-light border me-1 mb-1">@origin</span>
+                                        </i:for>
+                                    </div>
+                                    <div class="text-muted text-small">Methods</div>
+                                    <div class="mb-1">
+                                        <i:for type="String"
+                                               var="method"
+                                               items="rule.allowedMethods()">
+                                            <span class="badge text-bg-light border me-1 mb-1">@method</span>
+                                        </i:for>
+                                    </div>
+                                    <i:if test="!rule.allowedHeaders().isEmpty()">
+                                        <div class="text-muted text-small">Allowed headers</div>
+                                        <div class="mb-1">
+                                            <i:for type="String"
+                                                   var="allowedHeader"
+                                                   items="rule.allowedHeaders()">
+                                                <span class="badge text-bg-light border me-1 mb-1">@allowedHeader</span>
+                                            </i:for>
+                                        </div>
+                                    </i:if>
+                                    <i:if test="!rule.exposeHeaders().isEmpty()">
+                                        <div class="text-muted text-small">Exposed headers</div>
+                                        <div class="mb-1">
+                                            <i:for type="String"
+                                                   var="exposedHeader"
+                                                   items="rule.exposeHeaders()">
+                                                <span class="badge text-bg-light border me-1 mb-1">@exposedHeader</span>
+                                            </i:for>
+                                        </div>
+                                    </i:if>
+                                    <i:if test="rule.maxAgeSeconds() >= 0">
+                                        <div class="text-muted text-small">Max age</div>
+                                        <div>@rule.maxAgeSeconds() seconds</div>
+                                    </i:if>
+                                </div>
+                            </i:for>
+                        </i:else>
+                    </i:if>
                 </div>
             </div>
         </div>

@@ -9,8 +9,8 @@
 package ninja.queries;
 
 import io.netty.handler.codec.http.HttpMethod;
-import io.netty.handler.codec.http.HttpResponseStatus;
 import ninja.Bucket;
+import ninja.cors.CorsHandler;
 import ninja.errors.S3ErrorCode;
 import ninja.errors.S3ErrorSynthesizer;
 import sirius.kernel.di.std.Part;
@@ -27,6 +27,9 @@ import javax.annotation.Nullable;
 public class BucketCorsSynthesizer implements S3QueryProcessor {
 
     @Part
+    private CorsHandler corsHandler;
+
+    @Part
     private S3ErrorSynthesizer errorSynthesizer;
 
     @Override
@@ -34,19 +37,13 @@ public class BucketCorsSynthesizer implements S3QueryProcessor {
                              @Nonnull Bucket bucket,
                              @Nullable String key,
                              @Nonnull String query) {
-        // CORS configurations are not kept, so a bucket never has one. Storing or deleting one is accepted without
-        // any effect, like for ACLs, as scripts which set up a bucket for S3 would otherwise fail here.
         HttpMethod method = webContext.getRequest().method();
         if (HttpMethod.GET.equals(method)) {
-            errorSynthesizer.synthesiseError(webContext,
-                                             bucket.getName(),
-                                             key,
-                                             S3ErrorCode.NoSuchCORSConfiguration,
-                                             "The CORS configuration does not exist");
+            corsHandler.getConfiguration(webContext, bucket, key);
         } else if (HttpMethod.DELETE.equals(method)) {
-            webContext.respondWith().status(HttpResponseStatus.NO_CONTENT);
+            corsHandler.deleteConfiguration(webContext, bucket, key);
         } else if (HttpMethod.PUT.equals(method)) {
-            webContext.respondWith().status(HttpResponseStatus.OK);
+            corsHandler.putConfiguration(webContext, bucket, key);
         } else {
             errorSynthesizer.synthesiseError(webContext,
                                              bucket.getName(),

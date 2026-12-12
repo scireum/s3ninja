@@ -83,7 +83,7 @@ public final class CorsConfiguration {
         reader.addHandler(ROOT_ELEMENT, root -> result.set(parseConfiguration(root)));
         try {
             reader.parse(new ByteArrayInputStream(content));
-        } catch (IOException exception) {
+        } catch (IOException _) {
             return ParseResult.failure(S3ErrorCode.MalformedXML,
                                        "The CORS configuration is not well-formed XML.");
         }
@@ -236,7 +236,7 @@ public final class CorsConfiguration {
                                                "The MaxAgeSeconds element must be a non-negative integer.");
             }
             return maxAgeSeconds;
-        } catch (NumberFormatException exception) {
+        } catch (NumberFormatException _) {
             throw new InvalidRuleException(S3ErrorCode.InvalidRequest,
                                            "The MaxAgeSeconds element must be a non-negative integer.");
         }

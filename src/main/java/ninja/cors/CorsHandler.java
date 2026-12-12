@@ -331,9 +331,10 @@ public class CorsHandler {
             response.setHeader(HttpHeaderNames.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
         }
         response.setHeader(HttpHeaderNames.VARY, VARY_VALUE);
-        if (!rule.exposeHeaders().isEmpty()) {
-            response.setHeader(HttpHeaderNames.ACCESS_CONTROL_EXPOSE_HEADERS,
-                               String.join(", ", rule.exposeHeaders()));
+        // An empty ExposeHeader element is stored as an empty value, which names no header to expose.
+        List<String> exposedHeaders = rule.exposeHeaders().stream().filter(Strings::isFilled).toList();
+        if (!exposedHeaders.isEmpty()) {
+            response.setHeader(HttpHeaderNames.ACCESS_CONTROL_EXPOSE_HEADERS, String.join(", ", exposedHeaders));
         }
     }
 

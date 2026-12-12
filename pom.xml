@@ -20,8 +20,8 @@
     <properties>
         <build.tag>DEVELOPMENT-SNAPSHOT</build.tag>
 
-        <sirius.kernel>57.0.0</sirius.kernel>
-        <sirius.web>116.0.0</sirius.web>
+        <sirius.kernel>58.0.1</sirius.kernel>
+        <sirius.web>117.0.1</sirius.web>
 
         <!-- Force build to complete with warnings, e.g.: while using deprecated code -->
         <maven.compiler.warnings></maven.compiler.warnings>

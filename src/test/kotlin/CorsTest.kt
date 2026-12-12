@@ -271,6 +271,22 @@ class CorsTest {
             val noConfiguration = preflight("GET", "https://app.example.com")
             assertEquals(403, noConfiguration.status)
             assertEquals("AccessForbidden", noConfiguration.errorCode())
+            assertTrue(noConfiguration.body.contains("CORSResponse: CORS is not enabled for this bucket."))
+
+            val noConfigurationAndNoMethod =
+                send("OPTIONS", "/$BUCKET", headers = mapOf("Origin" to "https://app.example.com"))
+            assertEquals(403, noConfigurationAndNoMethod.status)
+            assertEquals("AccessForbidden", noConfigurationAndNoMethod.errorCode())
+            assertTrue(noConfigurationAndNoMethod.body.contains("CORSResponse: CORS is not enabled for this bucket."))
+
+            val missingBucket = send(
+                "OPTIONS",
+                "/cors-missing-bucket/$KEY",
+                headers = mapOf("Origin" to "https://app.example.com", "Access-Control-Request-Method" to "GET")
+            )
+            assertEquals(403, missingBucket.status)
+            assertEquals("AccessForbidden", missingBucket.errorCode())
+            assertTrue(missingBucket.body.contains("CORSResponse: Bucket not found"))
 
             client.putBucketCors {
                 it.bucket(BUCKET).corsConfiguration { cors ->
@@ -304,23 +320,25 @@ class CorsTest {
             assertEquals(403, forbiddenHeader.status)
             assertEquals("AccessForbidden", forbiddenHeader.errorCode())
 
-            val missingOrigin = send(
-                "OPTIONS",
-                "/$BUCKET",
-                headers = mapOf("Access-Control-Request-Method" to "GET")
-            )
-            assertEquals(400, missingOrigin.status)
-            assertEquals("InvalidRequest", missingOrigin.errorCode())
-            assertTrue(missingOrigin.body.contains("Origin request header needed"))
+            assertTrue(wrongOrigin.body.contains("CORSResponse: This CORS request is not allowed."))
 
-            val missingMethod = send(
-                "OPTIONS",
-                "/$BUCKET",
-                headers = mapOf("Origin" to "https://app.example.com")
-            )
-            assertEquals(400, missingMethod.status)
-            assertEquals("InvalidRequest", missingMethod.errorCode())
-            assertTrue(missingMethod.body.contains("Access-Control-Request-Method request header needed"))
+            val missingMethod = send("OPTIONS", "/$BUCKET", headers = mapOf("Origin" to "https://app.example.com"))
+            assertEquals(403, missingMethod.status)
+            assertEquals("AccessForbidden", missingMethod.errorCode())
+            assertTrue(missingMethod.body.contains("CORSResponse: This CORS request is not allowed."))
+
+            val missingOrigin = send("OPTIONS", "/$BUCKET", headers = mapOf("Access-Control-Request-Method" to "GET"))
+            assertEquals(400, missingOrigin.status)
+            assertEquals("BadRequest", missingOrigin.errorCode())
+            assertTrue(missingOrigin.body.contains("Insufficient information. Origin request header needed."))
+
+            val plainOptions = send("OPTIONS", "/$BUCKET/$KEY")
+            assertEquals(400, plainOptions.status)
+            assertEquals("BadRequest", plainOptions.errorCode())
+
+            val plainOptionsOnMissingBucket = send("OPTIONS", "/cors-missing-bucket")
+            assertEquals(400, plainOptionsOnMissingBucket.status)
+            assertEquals("BadRequest", plainOptionsOnMissingBucket.errorCode())
 
             cleanupBuckets(client, BUCKET)
         }

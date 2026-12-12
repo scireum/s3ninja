@@ -286,6 +286,19 @@ public class CorsHandler {
         response.setHeader(HttpHeaderNames.ACCESS_CONTROL_EXPOSE_HEADERS, String.join(", ", exposedHeaders));
     }
 
+    /**
+     * Determines what to answer the origin of an actual request with.
+     * <p>
+     * The origin is denied unless a rule of the bucket allows it for the method of the request. A denied origin makes
+     * Sirius send no <tt>Access-Control-Allow-Origin</tt> at all, which is also what keeps it from reflecting any
+     * origin on its own. Preflight requests are denied here as well, as {@link #handlePreflight} sets their headers
+     * itself.
+     *
+     * @param webContext the request to process
+     * @param bucketName the requested bucket, potentially <b>null</b>
+     * @param origin     the origin the request names
+     * @return the strategy to answer the origin with
+     */
     private AllowedOrigin determineAllowedOrigin(WebContext webContext,
                                                  @Nullable String bucketName,
                                                  String origin) {
@@ -317,6 +330,12 @@ public class CorsHandler {
         return new AllowedOrigin.Specific(true, origin);
     }
 
+    /**
+     * Reads the headers a preflight request asks for.
+     *
+     * @param webContext the request to process
+     * @return the trimmed entries of <tt>Access-Control-Request-Headers</tt>, or an empty list if there are none
+     */
     private static List<String> requestedHeaders(WebContext webContext) {
         String headers = webContext.getHeader(HEADER_REQUEST_HEADERS);
         if (Strings.isEmpty(headers)) {
@@ -326,6 +345,16 @@ public class CorsHandler {
         return Arrays.stream(headers.split(",")).map(String::trim).filter(Strings::isFilled).toList();
     }
 
+    /**
+     * Adds the headers to the answer of a preflight request which only depend on the matching rule and the origin.
+     * <p>
+     * These are the allowed origin and methods, the permission to send credentials, the exposed headers and
+     * <tt>Vary</tt>.
+     *
+     * @param response the response to add the headers to
+     * @param rule     the rule which allows the request
+     * @param origin   the origin the request names
+     */
     private static void applyCommonHeaders(Response response, CorsRule rule, String origin) {
         String allowedOrigin = allowedOrigin(rule, origin);
         response.setHeader(HttpHeaderNames.ACCESS_CONTROL_ALLOW_ORIGIN, allowedOrigin);
@@ -342,10 +371,26 @@ public class CorsHandler {
         }
     }
 
+    /**
+     * Determines the value of <tt>Access-Control-Allow-Origin</tt>.
+     *
+     * @param rule   the rule which allows the request
+     * @param origin the origin the request names
+     * @return <tt>*</tt> if the rule allows every origin, the given origin otherwise
+     */
     private static String allowedOrigin(CorsRule rule, String origin) {
         return rule.allowedOrigins().contains("*") ? "*" : origin;
     }
 
+    /**
+     * Loads the CORS configuration stored for the given bucket.
+     * <p>
+     * A stored configuration which cannot be read or parsed is logged and treated like a missing one, so that it
+     * allows no cross-origin request.
+     *
+     * @param bucket the bucket to load the configuration of
+     * @return the configuration, or an empty optional if the bucket has no usable one
+     */
     private Optional<CorsConfiguration> load(Bucket bucket) {
         File configurationFile = bucket.getCorsFile();
         if (!configurationFile.isFile()) {
@@ -367,6 +412,17 @@ public class CorsHandler {
         }
     }
 
+    /**
+     * Stores the given CORS configuration for the bucket.
+     * <p>
+     * The content is written to a temporary file which then replaces the stored one. Where the file system permits
+     * to do this atomically, a request which reads the configuration meanwhile sees either the old or the new one,
+     * but never a part of it.
+     *
+     * @param bucket  the bucket to store the configuration for
+     * @param content the XML document as it was received
+     * @throws IOException if the configuration cannot be written
+     */
     private void writeConfiguration(Bucket bucket, byte[] content) throws IOException {
         Path target = bucket.getCorsFile().toPath();
         Path temporaryFile = Files.createTempFile(bucket.getFolder().toPath(), "$cors", ".tmp");
@@ -385,6 +441,9 @@ public class CorsHandler {
         }
     }
 
+    /**
+     * Refuses a configuration which cannot be read with <tt>MalformedXML</tt>.
+     */
     private void answerMalformed(WebContext webContext, Bucket bucket, @Nullable String key, String message) {
         errorSynthesizer.synthesiseError(webContext,
                                          bucket.getName(),
@@ -393,6 +452,9 @@ public class CorsHandler {
                                          message);
     }
 
+    /**
+     * Refuses a preflight request with <tt>AccessForbidden</tt>, as S3 does for all of its CORS refusals.
+     */
     private void answerForbidden(WebContext webContext, String bucketName, @Nullable String key, String message) {
         errorSynthesizer.synthesiseError(webContext, bucketName, key, S3ErrorCode.AccessForbidden, message);
     }

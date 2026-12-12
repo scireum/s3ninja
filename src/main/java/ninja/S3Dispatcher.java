@@ -247,6 +247,16 @@ public class S3Dispatcher implements WebDispatcher {
         }
     }
 
+    /**
+     * Answers a CORS preflight request.
+     * <p>
+     * A preflight request is answered right here and never reaches a handler, so that it can neither read nor change
+     * anything. One which addresses no bucket is refused, as CORS is configured per bucket.
+     *
+     * @param webContext the request to process
+     * @param request    the bucket and key the request addresses
+     * @return {@link DispatchDecision#DONE}, as the request is always answered
+     */
     private DispatchDecision dispatchPreflight(WebContext webContext, S3Request request) {
         if (Strings.isEmpty(request.bucket)) {
             errorSynthesizer.synthesiseError(webContext,

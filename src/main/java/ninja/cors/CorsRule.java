@@ -70,12 +70,23 @@ public record CorsRule(List<String> allowedOrigins,
         return headers.stream().allMatch(this::matchesHeader);
     }
 
+    /**
+     * Determines if the given header is allowed by this rule, ignoring its case.
+     */
     private boolean matchesHeader(String header) {
         return allowedHeaders.stream().anyMatch(pattern -> matches(pattern, header, true));
     }
 
     /**
      * Matches a value against a pattern which may contain a single <tt>*</tt>.
+     * <p>
+     * The wildcard stands for any number of characters, including none. Without one, the value has to equal the
+     * pattern.
+     *
+     * @param pattern    the pattern of the rule
+     * @param value      the value of the request
+     * @param ignoreCase whether upper and lower case are treated alike, as it is the case for header names
+     * @return <tt>true</tt> if the value matches the pattern, <tt>false</tt> otherwise
      */
     private static boolean matches(String pattern, String value, boolean ignoreCase) {
         int wildcard = pattern.indexOf('*');

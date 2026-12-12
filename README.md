@@ -159,9 +159,8 @@ of the request. This is a convenience of S3 ninja which S3 does not offer.
 
 ## Contributions
 
-Contributions as issues or pull requests are always welcome. Please [sign off](https://developercertificate.org) 
-all your commits by adding a line like "Signed-off-by: Name <email>" at the end of each commit, indicating that
-you wrote the code and have the right to pass it on as an open source
+Contributions as issues or pull requests are always welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first: it
+describes how to sign off your commits, how to declare the use of AI tools, and how we document code.
 
 ## License
 

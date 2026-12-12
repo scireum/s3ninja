@@ -235,7 +235,7 @@ public class S3Dispatcher implements WebDispatcher {
         }
 
         try {
-            if (HttpMethod.OPTIONS.equals(webContext.getRequest().method()) && isCorsPreflight(webContext)) {
+            if (isPreflight(webContext, request)) {
                 return dispatchPreflight(webContext, request);
             }
 
@@ -247,6 +247,16 @@ public class S3Dispatcher implements WebDispatcher {
         }
     }
 
+    /**
+     * Answers a CORS preflight request.
+     * <p>
+     * A preflight request is answered right here and never reaches a handler, so that it can neither read nor change
+     * anything. One which addresses no bucket is refused, as CORS is configured per bucket.
+     *
+     * @param webContext the request to process
+     * @param request    the bucket and key the request addresses
+     * @return {@link DispatchDecision#DONE}, as the request is always answered
+     */
     private DispatchDecision dispatchPreflight(WebContext webContext, S3Request request) {
         if (Strings.isEmpty(request.bucket)) {
             errorSynthesizer.synthesiseError(webContext,
@@ -266,12 +276,20 @@ public class S3Dispatcher implements WebDispatcher {
     }
 
     /**
-     * Determines if the request intends to be a CORS preflight request.
+     * Determines if the request is to be answered as a CORS preflight request.
      * <p>
-     * A plain <tt>OPTIONS</tt> request without any CORS headers keeps answering <tt>MethodNotAllowed</tt> as before.
+     * Like S3, every <tt>OPTIONS</tt> request to a bucket or an object is taken for one, even without any CORS
+     * header: it is then refused for its missing <tt>Origin</tt>. An <tt>OPTIONS</tt> request which addresses no
+     * bucket is only taken for a preflight request if it carries a CORS header, and keeps answering
+     * <tt>MethodNotAllowed</tt> otherwise.
      */
-    private boolean isCorsPreflight(WebContext webContext) {
-        return Strings.isFilled(webContext.getHeader("Origin"))
+    private boolean isPreflight(WebContext webContext, S3Request request) {
+        if (!HttpMethod.OPTIONS.equals(webContext.getRequest().method())) {
+            return false;
+        }
+
+        return Strings.isFilled(request.bucket)
+               || Strings.isFilled(webContext.getHeader("Origin"))
                || Strings.isFilled(webContext.getHeader("Access-Control-Request-Method"));
     }
 

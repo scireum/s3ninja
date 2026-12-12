@@ -500,8 +500,6 @@ class RequestValidationTest {
             putObjectWithContent(client, BUCKET, KEY, "Test")
 
             assertEquals(405, sendUnsigned("OPTIONS", "/"))
-            assertEquals(405, sendUnsigned("OPTIONS", "/$BUCKET"))
-            assertEquals(405, sendUnsigned("OPTIONS", "/$BUCKET/$KEY"))
             assertEquals("Test", client.getObject { it.bucket(BUCKET).key(KEY) }.use { String(it.readAllBytes()) })
 
             cleanupBuckets(client, BUCKET)

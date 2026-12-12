@@ -91,6 +91,15 @@ public final class CorsConfiguration {
         return result.get();
     }
 
+    /**
+     * Turns the root element of a CORS configuration into its rules.
+     * <p>
+     * A configuration needs at least one rule and may hold up to {@value #MAX_RULES} of them. The first rule which is
+     * not valid makes the whole configuration fail.
+     *
+     * @param root the <tt>CORSConfiguration</tt> element
+     * @return the parsed configuration, or the error to answer the request with
+     */
     private static ParseResult parseConfiguration(StructuredNode root) {
         List<StructuredNode> ruleNodes = root.queryNodeList(RULE_ELEMENT);
         if (ruleNodes.isEmpty()) {
@@ -115,6 +124,18 @@ public final class CorsConfiguration {
         return ParseResult.success(new CorsConfiguration(rules));
     }
 
+    /**
+     * Turns a <tt>CORSRule</tt> element into a rule.
+     * <p>
+     * A rule needs at least one origin and one method. Methods are normalised to upper case and have to be among the
+     * ones S3 supports, origins and headers may contain a single wildcard at most, and the optional ID has to be
+     * unique within the configuration.
+     *
+     * @param ruleNode the <tt>CORSRule</tt> element
+     * @param ids      the IDs of the rules parsed so far, to which the ID of this rule is added
+     * @return the parsed rule
+     * @throws InvalidRuleException if the rule is not valid
+     */
     private static CorsRule parseRule(StructuredNode ruleNode, Set<String> ids) {
         List<String> origins = valuesOf(ruleNode, "AllowedOrigin");
         List<String> methods = valuesOf(ruleNode, "AllowedMethod");
@@ -166,19 +187,27 @@ public final class CorsConfiguration {
                             id);
     }
 
+    /**
+     * Collects the trimmed texts of all child elements with the given name.
+     * <p>
+     * Empty elements are kept as empty strings, as S3 accepts and stores an empty <tt>AllowedOrigin</tt>. An empty
+     * origin or header matches no request, while an empty method is refused as unsupported later on.
+     *
+     * @param parent the element to search in
+     * @param name   the name of the child elements
+     * @return the texts of the child elements, in the order of the document
+     */
     private static List<String> valuesOf(StructuredNode parent, String name) {
-        List<String> values = parent.queryNodeList(name)
-                                    .stream()
-                                    .map(node -> node.getNode().getTextContent().trim())
-                                    .toList();
-        if (values.stream().anyMatch(Strings::isEmpty)) {
-            throw new InvalidRuleException(S3ErrorCode.MalformedXML,
-                                           "The " + name + " element of a CORS rule must not be empty.");
-        }
-
-        return values;
+        return parent.queryNodeList(name).stream().map(node -> node.getNode().getTextContent().trim()).toList();
     }
 
+    /**
+     * Ensures that the given origin or header contains one <tt>*</tt> at most, as S3 permits no more.
+     *
+     * @param value   the value to check
+     * @param element the name of the element the value was taken from, which is named in the error
+     * @throws InvalidRuleException if the value contains more than one wildcard
+     */
     private static void verifySingleWildcard(String value, String element) {
         int firstWildcard = value.indexOf('*');
         if (firstWildcard >= 0 && value.indexOf('*', firstWildcard + 1) >= 0) {
@@ -187,6 +216,13 @@ public final class CorsConfiguration {
         }
     }
 
+    /**
+     * Reads the optional <tt>MaxAgeSeconds</tt> of a rule.
+     *
+     * @param ruleNode the <tt>CORSRule</tt> element
+     * @return the number of seconds, or <tt>-1</tt> if the rule states none
+     * @throws InvalidRuleException if the value is no integer or negative
+     */
     private static int parseMaxAgeSeconds(StructuredNode ruleNode) {
         String value = ruleNode.queryString("MaxAgeSeconds");
         if (Strings.isEmpty(value)) {
@@ -226,15 +262,33 @@ public final class CorsConfiguration {
             return configuration != null;
         }
 
+        /**
+         * Creates the result of a successful parse.
+         *
+         * @param configuration the parsed configuration
+         * @return a result which carries the configuration and no error
+         */
         static ParseResult success(CorsConfiguration configuration) {
             return new ParseResult(configuration, null, null);
         }
 
+        /**
+         * Creates the result of a failed parse.
+         *
+         * @param errorCode the error to answer the request with
+         * @param message   the message of the error
+         * @return a result which carries the error and no configuration
+         */
         static ParseResult failure(S3ErrorCode errorCode, String message) {
             return new ParseResult(null, errorCode, message);
         }
     }
 
+    /**
+     * Signals that a rule is not valid, and carries the error to answer the request with.
+     * <p>
+     * It is only used to leave the parsing of a configuration early and never leaves this class.
+     */
     private static class InvalidRuleException extends RuntimeException {
 
         private final S3ErrorCode errorCode;

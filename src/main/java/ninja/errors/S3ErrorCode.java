@@ -44,6 +44,11 @@ public enum S3ErrorCode {
     BadDigest(HttpResponseStatus.BAD_REQUEST),
 
     /**
+     * The request lacks information which is needed to answer it, like the <tt>Origin</tt> of a preflight request.
+     */
+    BadRequest(HttpResponseStatus.BAD_REQUEST),
+
+    /**
      * The specified bucket name is already in use by somebody else.
      */
     BucketAlreadyExists(HttpResponseStatus.CONFLICT),

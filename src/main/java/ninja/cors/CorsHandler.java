@@ -122,7 +122,7 @@ public class CorsHandler {
         byte[] content;
         try (InputStream input = webContext.getContent()) {
             content = ByteStreams.toByteArray(ByteStreams.limit(input, MAX_CONFIGURATION_SIZE + 1L));
-        } catch (IOException exception) {
+        } catch (IOException _) {
             answerMalformed(webContext, bucket, key, "The CORS configuration could not be read.");
             return;
         }
@@ -433,7 +433,7 @@ public class CorsHandler {
                            target,
                            StandardCopyOption.REPLACE_EXISTING,
                            StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException exception) {
+            } catch (AtomicMoveNotSupportedException _) {
                 Files.move(temporaryFile, target, StandardCopyOption.REPLACE_EXISTING);
             }
         } finally {

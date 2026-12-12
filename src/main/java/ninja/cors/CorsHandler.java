@@ -95,7 +95,8 @@ public class CorsHandler {
             return;
         }
 
-        Response response = webContext.respondWith();
+        // The configuration may change at any time, so a client must not answer the next request from its cache.
+        Response response = webContext.respondWith().notCached();
         response.setHeader(HttpHeaderNames.CONTENT_TYPE, "application/xml");
         response.file(configurationFile);
     }

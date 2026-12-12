@@ -39,7 +39,7 @@ class CorsTest {
     @Test
     fun `CORS configuration can be stored, read and deleted`() {
         createClient().use { client ->
-            createBucket(client, BUCKET)
+            client.createBucket { it.bucket(BUCKET).acl(BucketCannedACL.PUBLIC_READ_WRITE) }
             assertS3Error("NoSuchCORSConfiguration") { client.getBucketCors { it.bucket(BUCKET) } }
 
             client.putBucketCors {
@@ -65,6 +65,11 @@ class CorsTest {
             assertEquals(listOf("ETag"), rules[0].exposeHeaders())
             assertEquals(3000, rules[0].maxAgeSeconds())
             assertEquals("rule-1", rules[0].id())
+
+            // a client must not cache the configuration, as it may change at any time
+            val rawConfiguration = send("GET", "/$BUCKET?cors")
+            assertEquals(200, rawConfiguration.status)
+            assertEquals("no-cache, max-age=0", rawConfiguration.header("Cache-Control"))
 
             client.deleteBucketCors { it.bucket(BUCKET) }
             assertS3Error("NoSuchCORSConfiguration") { client.getBucketCors { it.bucket(BUCKET) } }

@@ -12,6 +12,7 @@ import BaseSdkSupportTest.Companion.SECRET_ACCESS_KEY
 import BaseSdkSupportTest.Companion.assertS3Error
 import BaseSdkSupportTest.Companion.cleanupBuckets
 import BaseSdkSupportTest.Companion.createBucket
+import BaseSdkSupportTest.Companion.getPresigner
 import BaseSdkSupportTest.Companion.putObjectWithContent
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -25,6 +26,7 @@ import software.amazon.awssdk.services.s3.model.BucketCannedACL
 import software.amazon.awssdk.services.s3.model.CORSRule
 import java.net.HttpURLConnection
 import java.net.URI
+import java.time.Duration
 import java.time.Instant
 import java.util.Base64
 import javax.crypto.Mac
@@ -376,6 +378,39 @@ class CorsTest {
             val foreignOrigin = send("GET", "/$BUCKET/$KEY", headers = mapOf("Origin" to "https://evil.example"))
             assertEquals(200, foreignOrigin.status)
             assertNull(foreignOrigin.header("Access-Control-Allow-Origin"))
+
+            cleanupBuckets(client, BUCKET)
+        }
+    }
+
+    @Test
+    fun `Objects read through a presigned link carry the CORS headers of the matching rule`() {
+        createClient().use { client ->
+            createBucket(client, BUCKET)
+            client.putBucketCors {
+                it.bucket(BUCKET).corsConfiguration { cors ->
+                    cors.corsRules(
+                        CORSRule.builder().allowedOrigins("https://app.example.com").allowedMethods("GET").build()
+                    )
+                }
+            }
+            putObjectWithContent(client, BUCKET, KEY, "Test")
+            val origin = mapOf("Origin" to "https://app.example.com")
+
+            val presignedPath = getPresigner().use { presigner ->
+                presigner.presignGetObject { builder ->
+                    builder.getObjectRequest { it.bucket(BUCKET).key(KEY) }.signatureDuration(Duration.ofMinutes(10))
+                }.url().toString().removePrefix(ENDPOINT)
+            }
+            val presigned = send("GET", presignedPath, headers = origin)
+            assertEquals(200, presigned.status)
+            assertEquals("Test", presigned.body)
+            assertEquals("https://app.example.com", presigned.header("Access-Control-Allow-Origin"))
+
+            // without the signature the object stays private, and the browser may still read the refusal
+            val unsigned = send("GET", "/$BUCKET/$KEY", headers = origin)
+            assertEquals(403, unsigned.status)
+            assertEquals("https://app.example.com", unsigned.header("Access-Control-Allow-Origin"))
 
             cleanupBuckets(client, BUCKET)
         }
